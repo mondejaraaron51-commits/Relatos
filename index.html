@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Relatos — PWA</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#4f46e5">
+  <link rel="icon" href="icons/icon-192.png">
+  <style>
+    :root{--bg:#f7f7fb;--fg:#0f1222;--muted:#6b7280;--card:#ffffff;--border:#e5e7eb;--primary:#4f46e5;--danger:#ef4444}
+    .dark{--bg:#0b0d14;--fg:#f5f7ff;--muted:#9aa1b2;--card:#0f1320;--border:#1e2437;--primary:#7c7cff;--danger:#f87171}
+    *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,Segoe UI,Roboto,Inter,Arial,sans-serif}
+    .container{max-width:1100px;margin:auto;padding:24px}
+    header{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+    h1{margin:0;font-size:clamp(20px,2.5vw,28px)}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:16px}
+    .row{display:grid;gap:12px}.grid-2{grid-template-columns:repeat(2,minmax(0,1fr))}.grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+    @media (max-width:900px){.grid-2,.grid-3{grid-template-columns:1fr}}
+    .btn, input, select, textarea{font:inherit;color:inherit}
+    .btn{padding:10px 14px;border-radius:14px;border:1px solid var(--border);background:var(--card);cursor:pointer}
+    .btn.primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+    .btn.danger{background:var(--danger);color:#fff;border-color:var(--danger)}
+    .input, .select, textarea{width:100%;border:1px solid var(--border);border-radius:14px;padding:10px 12px}
+    textarea{min-height:140px;resize:vertical}
+    .muted{color:var(--muted)} .chips{display:flex;flex-wrap:wrap;gap:8px}
+    .chip{font-size:12px;padding:6px 10px;border-radius:999px;border:1px solid #c7d2fe;background:#eef2ff}
+    .badge{display:inline-block;font-size:10px;padding:4px 8px;border-radius:999px;border:1px solid var(--border);text-transform:uppercase;letter-spacing:.04em}
+    .list{display:grid;gap:14px;grid-template-columns:repeat(3,minmax(0,1fr))}
+    @media (max-width:1000px){.list{grid-template-columns:repeat(2,minmax(0,1fr))}} @media (max-width:680px){.list{grid-template-columns:1fr}}
+    .story .heading{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+    .error{color:var(--danger);font-size:14px}
+    .auth{max-width:520px;margin:20px auto}
+    .footer{padding:24px 0;text-align:center;font-size:12px;color:var(--muted)}
+  </style>
+</head>
+<body>
+  <div class="container" id="app">
+    <header>
+      <h1>Relatos — Ficción y Reales</h1>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button id="toggleDark" class="btn">Modo oscuro</button>
+        <button id="btnInstall" class="btn">Instalar app</button>
+        <button id="exportBtn" class="btn">Exportar JSON</button>
+        <label class="btn" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">
+          Importar JSON
+          <input id="importInput" type="file" accept="application/json" style="display:none" />
+        </label>
+        <button id="logoutBtn" class="btn danger" style="display:none">Cerrar sesión</button>
+      </div>
+    </header>
+
+    <section id="authView" class="card auth" style="display:none">
+      <h2 style="margin-top:0">Iniciar sesión</h2>
+      <div class="error" id="authError" style="display:none"></div>
+      <div class="row">
+        <div>
+          <div class="muted">Correo (local)</div>
+          <input id="authEmail" class="input" placeholder="tu@email.com" />
+        </div>
+        <div>
+          <div class="muted">Contraseña</div>
+          <input id="authPass" class="input" type="password" placeholder="••••••••" />
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button id="loginBtn" class="btn primary">Entrar</button>
+        <button id="registerBtn" class="btn">Registrarme</button>
+      </div>
+      <p class="muted" style="margin-top:12px;font-size:12px">Tu cuenta se guarda <b>solo en este dispositivo</b>.</p>
+    </section>
+
+    <section id="appView" style="display:none">
+      <section class="row grid-3" style="margin-top:16px">
+        <div class="card"><span class="muted">Total</span><div id="statTotal" style="font-weight:700;font-size:22px">0</div></div>
+        <div class="card"><span class="muted">Ficción</span><div id="statFic" style="font-weight:700;font-size:22px">0</div></div>
+        <div class="card"><span class="muted">Relatos reales</span><div id="statReal" style="font-weight:700;font-size:22px">0</div></div>
+      </section>
+      <section class="card" style="margin-top:16px">
+        <h2 style="margin:0 0 10px 0;font-size:18px">Nuevo relato</h2>
+        <div id="formError" class="error" style="display:none"></div>
+        <div class="row grid-2">
+          <div><div class="muted">Título *</div><input id="fTitulo" class="input" /></div>
+          <div><div class="muted">Autor/a (opcional)</div><input id="fAutor" class="input" /></div>
+        </div>
+        <div style="margin-top:10px"><div class="muted">Contenido *</div><textarea id="fContenido"></textarea></div>
+        <div class="row grid-3" style="margin-top:10px">
+          <div><div class="muted">Sección</div><select id="fSeccion" class="select"><option>Ficción</option><option>Relatos reales</option></select></div>
+          <div class="row grid-2">
+            <div><div class="muted">Añadir subcategoría</div><input id="fCustomTag" class="input" placeholder="Escribe y pulsa Añadir" /></div>
+            <div style="display:flex;align-items:end"><button id="addTagBtn" class="btn">Añadir</button></div>
+          </div>
+          <div><div class="muted">Orden</div>
+            <select id="orderBy" class="select">
+              <option value="recientes">Más recientes</option>
+              <option value="antiguos">Más antiguos</option>
+              <option value="titulo_az">Título A→Z</option>
+              <option value="titulo_za">Título Z→A</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:10px"><div class="muted">Subcategorías (elige varias)</div><div id="tags" class="chips"></div></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+          <button id="resetBtn" class="btn">Limpiar</button>
+          <button id="saveBtn" class="btn primary">Guardar relato</button>
+        </div>
+      </section>
+      <section class="card" style="margin-top:16px">
+        <h2 style="margin:0 0 10px 0;font-size:18px">Buscar y filtrar</h2>
+        <div class="row" style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:12px">
+          <div><div class="muted">Buscar</div><input id="q" class="input" placeholder="Título, autor, texto o tag" /></div>
+          <div><div class="muted">Sección</div><select id="fltSeccion" class="select"><option>Todas</option><option>Ficción</option><option>Relatos reales</option></select></div>
+          <div><div class="muted">Subcategoría</div><select id="fltSubcat" class="select"></select></div>
+          <div><div class="muted">&nbsp;</div><button id="clearFilters" class="btn" style="width:100%">Limpiar filtros</button></div>
+        </div>
+      </section>
+      <section id="listWrap" style="margin-top:16px"></section>
+    </section>
+
+    <div class="footer">PWA offline · Los datos se guardan localmente en este dispositivo.</div>
+  </div>
+
+  <script>
+    // PWA install
+    let deferredPrompt; window.addEventListener('beforeinstallprompt',(e)=>{e.preventDefault(); deferredPrompt=e;});
+    document.getElementById('btnInstall').onclick = ()=>{ if(deferredPrompt){ deferredPrompt.prompt(); deferredPrompt=null; } else { alert('Si tu navegador lo permite, aparecerá el diálogo de instalación.'); } };
+    if('serviceWorker' in navigator){ navigator.serviceWorker.register('service-worker.js'); }
+
+    // Auth local con PBKDF2
+    const AUTH_KEY='relatos_auth_v1', SESSION_KEY='relatos_session_v1';
+    function loadUsers(){ try{return JSON.parse(localStorage.getItem(AUTH_KEY))||{}}catch{return{}} }
+    function saveUsers(u){ localStorage.setItem(AUTH_KEY, JSON.stringify(u)); }
+    async function pbkdf2(password,salt){ const enc=new TextEncoder(); const key=await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']); const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:100000,hash:'SHA-256'}, key, 256); return btoa(String.fromCharCode(...new Uint8Array(bits))); }
+    const randomSalt=()=> (Math.random().toString(36).slice(2)+crypto.randomUUID()).slice(0,32);
+    function setSession(email){ localStorage.setItem(SESSION_KEY,email);} function getSession(){return localStorage.getItem(SESSION_KEY);} function clearSession(){localStorage.removeItem(SESSION_KEY);} 
+    async function register(email,pass){ const users=loadUsers(); if(users[email]) throw new Error('Ese correo ya está registrado en este dispositivo.'); const salt=randomSalt(); const hash=await pbkdf2(pass,salt); users[email]={salt,hash}; saveUsers(users); setSession(email);} 
+    async function login(email,pass){ const u=loadUsers()[email]; if(!u) throw new Error('Usuario no encontrado.'); const hash=await pbkdf2(pass,u.salt); if(hash!==u.hash) throw new Error('Contraseña incorrecta.'); setSession(email);} 
+
+    // App relatos por usuario
+    const ALL_SUBCATS=['ficción general','no ficción','policial','thriller','suspenso','comedia','juvenil','psicología','terror','relato paranormal','turbio','historia','realismo','utopía','distopía','basado en hechos reales','basado en narración ya escrita','microrelato'];
+    const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
+    const $=(s)=>document.querySelector(s);
+    const state={orderBy:'recientes',search:'',fltSeccion:'Todas',fltSubcat:'Todas',stories:[],selectedTags:new Set()};
+    const storageKey=(email)=>'relatos_'+email; const saveStories=(email,arr)=>localStorage.setItem(storageKey(email),JSON.stringify(arr)); const loadStories=(email)=>{try{return JSON.parse(localStorage.getItem(storageKey(email)))||[]}catch{return[]}};
+
+    function renderAuth(){ const logged=!!getSession(); $('#authView').style.display= logged?'none':'block'; $('#appView').style.display= logged?'block':'none'; $('#logoutBtn').style.display= logged?'inline-block':'none'; if(logged){ state.stories=loadStories(getSession()); renderTagPills(); renderList(); setStats(); } }
+    function setStats(){ $('#statTotal').textContent=state.stories.length; $('#statFic').textContent=state.stories.filter(s=>s.seccion==='Ficción').length; $('#statReal').textContent=state.stories.filter(s=>s.seccion==='Relatos reales').length; }
+    function renderTagPills(){ const wrap=$('#tags'); if(!wrap) return; wrap.innerHTML=''; [...new Set([...ALL_SUBCATS,...Array.from(state.selectedTags)])].forEach(tag=>{ const b=document.createElement('button'); b.className='chip'; if(state.selectedTags.has(tag)) b.style.outline='2px solid var(--primary)'; b.textContent=tag; b.onclick=()=>{ if(state.selectedTags.has(tag)) state.selectedTags.delete(tag); else state.selectedTags.add(tag); renderTagPills(); }; wrap.appendChild(b); }); const flt=$('#fltSubcat'); const opts=['Todas',...new Set([...ALL_SUBCATS,...Array.from(state.selectedTags)])]; flt.innerHTML=opts.map(o=>`<option>${o}</option>`).join(''); }
+    function applyFilters(data){ let arr=[...data]; if(state.fltSeccion!=='Todas') arr=arr.filter(s=>s.seccion===state.fltSeccion); if(state.fltSubcat!=='Todas') arr=arr.filter(s=>s.subcats?.includes(state.fltSubcat)); const q=state.search.trim().toLowerCase(); if(q){ arr=arr.filter(s=> s.titulo.toLowerCase().includes(q)||(s.autor||'').toLowerCase().includes(q)||s.contenido.toLowerCase().includes(q)||(s.subcats||[]).some(t=>t.toLowerCase().includes(q))); } switch(state.orderBy){ case 'antiguos': arr.sort((a,b)=>a.creadoEn-b.creadoEn); break; case 'titulo_az': arr.sort((a,b)=>a.titulo.localeCompare(b.titulo)); break; case 'titulo_za': arr.sort((a,b)=>b.titulo.localeCompare(a.titulo)); break; default: arr.sort((a,b)=>b.creadoEn-a.creadoEn);} return arr; }
+    function renderList(){ const wrap=$('#listWrap'); if(!wrap) return; const data=applyFilters(state.stories); setStats(); if(data.length===0){ wrap.innerHTML='<div class="card muted" style="text-align:center;padding:28px">Sin resultados. Crea un relato o ajusta los filtros.</div>'; return; } wrap.innerHTML='<div class="list">'+data.map(s=>{ const tags=(s.subcats||[]).map(t=>`<span class="chip">${escapeHtml(t)}</span>`).join(''); return `<article class="card story"><div class="heading"><div><div style="font-weight:700">${escapeHtml(s.titulo)}</div><div class="muted" style="font-size:12px;margin-top:2px">${s.autor?`por <strong>${escapeHtml(s.autor)}</strong> · `:''}<span class="badge">${s.seccion}</span></div></div><div style="display:flex;gap:8px"><button class="btn" onclick="editStory('${s.id}')">Editar</button><button class="btn danger" onclick="removeStory('${s.id}')">Eliminar</button></div></div>${tags?`<div class="chips" style="margin-top:8px">${tags}</div>`:''}<p>${escapeHtml(s.contenido)}</p><div class="muted" style="font-size:12px;margin-top:8px">${new Date(s.creadoEn).toLocaleString()}</div></article>`; }).join('') + '</div>'; }
+    function escapeHtml(str){ return String(str).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#039;'); }
+
+    // Handlers
+    document.getElementById('loginBtn').onclick=async()=>{ try{ const email=$('#authEmail').value.trim().toLowerCase(); const pass=$('#authPass').value; if(!email||!pass) throw new Error('Completá email y contraseña.'); await login(email,pass); $('#authError').style.display='none'; renderAuth(); }catch(e){ const el=$('#authError'); el.textContent=e.message; el.style.display='block'; } };
+    document.getElementById('registerBtn').onclick=async()=>{ try{ const email=$('#authEmail').value.trim().toLowerCase(); const pass=$('#authPass').value; if(!email||!pass) throw new Error('Completá email y contraseña.'); await register(email,pass); $('#authError').style.display='none'; renderAuth(); }catch(e){ const el=$('#authError'); el.textContent=e.message; el.style.display='block'; } };
+    document.getElementById('logoutBtn').onclick=()=>{ clearSession(); renderAuth(); };
+    document.getElementById('addTagBtn').onclick=()=>{ const v=$('#fCustomTag').value.trim(); if(!v) return; state.selectedTags.add(v); $('#fCustomTag').value=''; renderTagPills(); };
+    document.getElementById('resetBtn').onclick=()=>{ $('#fTitulo').value=''; $('#fAutor').value=''; $('#fContenido').value=''; $('#fSeccion').value='Ficción'; $('#fCustomTag').value=''; state.selectedTags=new Set(); renderTagPills(); $('#formError').style.display='none'; };
+    document.getElementById('saveBtn').onclick=()=>{ const titulo=$('#fTitulo').value.trim(); const contenido=$('#fContenido').value.trim(); if(!titulo||!contenido){ const e=$('#formError'); e.textContent='Título y contenido son obligatorios.'; e.style.display='block'; return; } const s={id:uid(),titulo,autor:$('#fAutor').value.trim()||undefined,contenido,seccion:$('#fSeccion').value,subcats:Array.from(state.selectedTags),creadoEn:Date.now()}; state.stories=[s,...state.stories]; saveStories(getSession(),state.stories); document.getElementById('resetBtn').click(); renderList(); };
+    window.removeStory=(id)=>{ if(!confirm('¿Eliminar este relato?')) return; state.stories=state.stories.filter(s=>s.id!==id); saveStories(getSession(),state.stories); renderList(); };
+    window.editStory=(id)=>{ const s=state.stories.find(x=>x.id===id); if(!s) return; $('#fTitulo').value=s.titulo; $('#fAutor').value=s.autor||''; $('#fContenido').value=s.contenido; $('#fSeccion').value=s.seccion; state.selectedTags=new Set(s.subcats||[]); renderTagPills(); const orig=$('#saveBtn').onclick; $('#saveBtn').textContent='Actualizar'; document.getElementById('saveBtn').onclick=()=>{ const t=$('#fTitulo').value.trim(), c=$('#fContenido').value.trim(); if(!t||!c){ const e=$('#formError'); e.textContent='Título y contenido son obligatorios.'; e.style.display='block'; return; } Object.assign(s,{titulo:t,autor:$('#fAutor').value.trim()||undefined,contenido:c,seccion:$('#fSeccion').value,subcats:Array.from(state.selectedTags)}); saveStories(getSession(),state.stories); renderList(); $('#saveBtn').textContent='Guardar relato'; document.getElementById('saveBtn').onclick=orig; document.getElementById('resetBtn').click(); } };
+    document.getElementById('exportBtn').onclick=()=>{ const email=getSession(); if(!email){ alert('Primero iniciá sesión.'); return;} const blob=new Blob([JSON.stringify(state.stories,null,2)],{type:'application/json'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='relatos_'+email+'.json'; a.click(); URL.revokeObjectURL(url); };
+    document.getElementById('importInput').onchange=(e)=>{ const f=e.target.files?.[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const arr=JSON.parse(String(r.result)); if(!Array.isArray(arr)) throw new Error('Formato no válido'); state.stories=[...arr,...state.stories]; saveStories(getSession(),state.stories); renderList(); e.target.value=''; }catch(err){ alert('No se pudo importar: '+err.message);} }; r.readAsText(f); };
+    $('#q').oninput=(e)=>{ state.search=e.target.value; renderList(); }; $('#fltSeccion').onchange=(e)=>{ state.fltSeccion=e.target.value; renderList(); }; $('#fltSubcat').onchange=(e)=>{ state.fltSubcat=e.target.value; renderList(); }; $('#orderBy').onchange=(e)=>{ state.orderBy=e.target.value; renderList(); }; $('#clearFilters').onclick=()=>{ state.search=''; state.fltSeccion='Todas'; state.fltSubcat='Todas'; $('#q').value=''; $('#fltSeccion').value='Todas'; $('#fltSubcat').value='Todas'; renderList(); };
+    const root=document.documentElement, DARK_KEY='relatos_dark'; function setDark(d){ if(d){root.classList.add('dark')} else {root.classList.remove('dark')} localStorage.setItem(DARK_KEY,d?'1':'0'); document.getElementById('toggleDark').textContent=d?'Modo claro':'Modo oscuro'; } document.getElementById('toggleDark').onclick=()=>setDark(!root.classList.contains('dark')); setDark(localStorage.getItem(DARK_KEY)==='1');
+    if(getSession()){ renderAuth(); } else { document.getElementById('authView').style.display='block'; }
+  </script>
+</body>
+</html>
